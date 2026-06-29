@@ -28,7 +28,7 @@ use crate::{
 	assets,
 	tab::{Tab, TabType, apps::TabApps, games::TabGames, home::TabHome, monado::TabMonado, settings::TabSettings},
 	util::{
-		popup_manager::{MountPopupOnceParams, PopupManager, PopupManagerParams},
+		popup_manager::{MountPopupOnceParams, PopupHolder, PopupManager, PopupManagerParams},
 		toast_manager::ToastManager,
 	},
 	views,
@@ -69,6 +69,7 @@ pub struct Frontend<T> {
 
 	window_audio_settings: WguiWindow,
 	view_audio_settings: Option<views::audio_settings::View>,
+	popup_dialog_box: PopupHolder<views::dialog_box::View>,
 }
 
 pub struct FrontendUpdateParams<'a, T> {
@@ -109,6 +110,10 @@ pub enum FrontendTask {
 	PushToast(Translation),
 	PlaySound(SoundType),
 	HideDashboard,
+	Exit,
+	ExitConfirmed,
+	Power,
+	PowerConfirmed,
 }
 
 impl<T: 'static> Frontend<T> {
@@ -179,6 +184,7 @@ impl<T: 'static> Frontend<T> {
 			toast_manager,
 			window_audio_settings: WguiWindow::default(),
 			view_audio_settings: None,
+			popup_dialog_box: Default::default(),
 			executor: Rc::new(smol::LocalExecutor::new()),
 			sounds_to_play: Vec::new(),
 		};
@@ -229,6 +235,13 @@ impl<T: 'static> Frontend<T> {
 
 			self.current_tab = Some(tab);
 		}
+
+		self.popup_dialog_box.update(&mut views::ViewUpdateParams {
+			layout: &mut self.layout,
+			executor: &self.executor,
+			general_config: self.interface.general_config(params.data),
+			config_change_kind: &mut None,
+		})?;
 
 		// process async runtime tasks
 		while self.executor.try_tick() {}
@@ -355,6 +368,10 @@ impl<T: 'static> Frontend<T> {
 			FrontendTask::PushToast(content) => self.toast_manager.push(content),
 			FrontendTask::PlaySound(sound_type) => self.queue_play_sound(sound_type),
 			FrontendTask::HideDashboard => self.action_hide_dashboard(params.data),
+			FrontendTask::Exit => self.action_exit()?,
+			FrontendTask::ExitConfirmed => self.interface.exit(params.data),
+			FrontendTask::Power => self.action_power()?,
+			FrontendTask::PowerConfirmed => self.interface.shutdown(params.data),
 		};
 		Ok(())
 	}
@@ -469,6 +486,80 @@ impl<T: 'static> Frontend<T> {
 			FrontendTask::RecenterPlayspace,
 		);
 
+		// "Exit" side button
+		if let Ok(btn) = self.state.fetch_component_as::<ComponentButton>("btn_side_exit") {
+			self.tasks.handle_button(&btn, FrontendTask::Exit);
+		}
+
+		// "Power" side button
+		if let Ok(btn) = self.state.fetch_component_as::<ComponentButton>("btn_side_power") {
+			self.tasks.handle_button(&btn, FrontendTask::Power);
+		}
+
+		Ok(())
+	}
+
+	fn action_exit(&mut self) -> anyhow::Result<()> {
+		let tasks = self.tasks.clone();
+		let entries = vec![
+			views::dialog_box::ButtonEntry {
+				content: Translation::from_translation_key("YES"),
+				icon: "dashboard/check.svg",
+				action: "yes",
+			},
+			views::dialog_box::ButtonEntry {
+				content: Translation::from_translation_key("NO"),
+				icon: "dashboard/close.svg",
+				action: "no",
+			},
+		];
+
+		views::dialog_box::mount_popup(
+			self.popup_dialog_box.clone(),
+			self.tasks.clone(),
+			views::dialog_box::Params {
+				globals: self.globals.clone(),
+				entries,
+				message: Translation::from_translation_key("CONFIRM_EXIT_MSG"),
+				on_action_click: Box::new(move |action| {
+					if action == "yes" {
+						tasks.push(FrontendTask::ExitConfirmed);
+					}
+				}),
+			},
+		);
+		Ok(())
+	}
+
+	fn action_power(&mut self) -> anyhow::Result<()> {
+		let tasks = self.tasks.clone();
+		let entries = vec![
+			views::dialog_box::ButtonEntry {
+				content: Translation::from_translation_key("YES"),
+				icon: "dashboard/check.svg",
+				action: "yes",
+			},
+			views::dialog_box::ButtonEntry {
+				content: Translation::from_translation_key("NO"),
+				icon: "dashboard/close.svg",
+				action: "no",
+			},
+		];
+
+		views::dialog_box::mount_popup(
+			self.popup_dialog_box.clone(),
+			self.tasks.clone(),
+			views::dialog_box::Params {
+				globals: self.globals.clone(),
+				entries,
+				message: Translation::from_translation_key("CONFIRM_POWER_MSG"),
+				on_action_click: Box::new(move |action| {
+					if action == "yes" {
+						tasks.push(FrontendTask::PowerConfirmed);
+					}
+				}),
+			},
+		);
 		Ok(())
 	}
 
@@ -519,5 +610,25 @@ impl<T: 'static> Frontend<T> {
 
 	fn action_hide_dashboard(&mut self, data: &mut T) {
 		self.interface.toggle_dashboard(data);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn test_exit_and_power_tasks() {
+		let mut tasks = Tasks::<FrontendTask>::new();
+		tasks.push(FrontendTask::Exit);
+		tasks.push(FrontendTask::ExitConfirmed);
+		tasks.push(FrontendTask::Power);
+		tasks.push(FrontendTask::PowerConfirmed);
+
+		let mut queue = tasks.drain();
+		assert!(matches!(queue.pop_front().unwrap(), FrontendTask::Exit));
+		assert!(matches!(queue.pop_front().unwrap(), FrontendTask::ExitConfirmed));
+		assert!(matches!(queue.pop_front().unwrap(), FrontendTask::Power));
+		assert!(matches!(queue.pop_front().unwrap(), FrontendTask::PowerConfirmed));
 	}
 }

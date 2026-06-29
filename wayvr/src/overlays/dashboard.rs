@@ -473,6 +473,17 @@ impl DashInterface<AppState> for DashInterfaceLive {
         RESTART.store(true, Ordering::Relaxed);
     }
 
+    fn exit(&mut self, _data: &mut AppState) {
+        RUNNING.store(false, Ordering::Relaxed);
+        RESTART.store(false, Ordering::Relaxed);
+    }
+
+    fn shutdown(&mut self, _data: &mut AppState) {
+        let _ = std::process::Command::new("systemctl")
+            .arg("poweroff")
+            .spawn();
+    }
+
     fn toggle_dashboard(&mut self, data: &mut AppState) {
         data.tasks
             .enqueue(TaskType::Overlay(OverlayTask::ToggleDashboard));

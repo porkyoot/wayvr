@@ -51,6 +51,9 @@
           <SideButton id="btn_side_monado" src_builtin="dashboard/monado.svg" tooltip="MONADO_RUNTIME" tooltip_side="right" />
           <rectangle height="2" color="#FFFFFF33" width="~side_sprite_size" />
           <SideButton id="btn_side_settings" src_builtin="dashboard/settings.svg" tooltip="SETTINGS" tooltip_side="right" />
+          <rectangle height="2" color="#FFFFFF33" width="~side_sprite_size" />
+          <SideButton id="btn_side_exit" src_builtin="dashboard/close.svg" tooltip="EXIT_WAYVR" tooltip_side="right" />
+          <SideButton id="btn_side_power" src_builtin="dashboard/power.svg" tooltip="SHUTDOWN_COMPUTER" tooltip_side="right" />
         </rectangle>
       </div>
       <!-- REST -->

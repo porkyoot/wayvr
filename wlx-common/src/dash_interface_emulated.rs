@@ -234,6 +234,10 @@ impl DashInterface<()> for DashInterfaceEmulated {
 
 	fn restart(&mut self, _data: &mut ()) {}
 
+	fn exit(&mut self, _data: &mut ()) {}
+
+	fn shutdown(&mut self, _data: &mut ()) {}
+
 	fn toggle_dashboard(&mut self, _data: &mut ()) {}
 
 	fn get_feats(&mut self, _data: &mut ()) -> dash_interface::InterfaceFeats {
