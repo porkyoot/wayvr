@@ -193,5 +193,11 @@
 	"TARGET_PATH": "Target path",
 	"TERMINATE_PROCESS": "Terminate process",
 	"VERSION": "Version",
-	"WIDTH": "Width"
+	"WIDTH": "Width",
+	"EXIT_WAYVR": "Exit WayVR",
+	"SHUTDOWN_COMPUTER": "Shutdown Computer",
+	"CONFIRM_EXIT_MSG": "Are you sure you want to stop WayVR?",
+	"CONFIRM_POWER_MSG": "Are you sure you want to shutdown the computer?",
+	"YES": "Yes",
+	"NO": "No"
 }
